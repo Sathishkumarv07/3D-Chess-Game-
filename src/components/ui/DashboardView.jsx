@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Play, Bot, Users, Globe, ChevronRight, Zap, Brain, Trophy,
-  Clock, BarChart2, Puzzle, Tv2, Swords, BookOpen, Star, Flame
+  Clock, BarChart2, Puzzle, Tv2, Swords, BookOpen, Star, Flame, GraduationCap
 } from 'lucide-react';
 import { sounds } from '../../audio/soundSystem';
 import { InteractiveHeroBoard } from '../3d/InteractiveHeroBoard';
@@ -90,7 +90,7 @@ const FEATURES = [
   { icon: <Puzzle size={22} />,   title: 'Daily Chess Puzzles',     desc: 'Sharpen your tactics with fresh puzzles updated every day',             color: '#a855f7' },
   { icon: <Clock size={22} />,    title: 'Time Controls',           desc: 'Bullet, Blitz, Rapid & Classical modes for every play style',           color: '#f59e0b' },
   { icon: <BarChart2 size={22} />,title: 'ELO Rating System',       desc: 'Standard ELO tracking with win/loss/draw statistics and history',       color: '#22c55e' },
-  { icon: <Globe size={22} />,    title: 'Online Multiplayer',      desc: 'Private room codes to challenge friends in real-time 3D matches',       color: '#06b6d4' },
+  { icon: <GraduationCap size={22} />,title: 'AI Chess Coach',          desc: 'Interactive lessons, tactical drills, and real-time Grandmaster feedback', color: '#ff5500' },
 ];
 
 // ─── Main Dashboard ───────────────────────────────────────────────────────────

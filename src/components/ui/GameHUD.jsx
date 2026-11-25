@@ -8,12 +8,12 @@ export function GameHUD({
   game,
   gameMode,
   aiDifficulty,
-  worldTourCountry = null,
   onUndo,
   onNewGame,
   onResign,
   timeControl,
   onTimeOut,
+  onToggle2D,
 }) {
   const [showHistorySidebar, setShowHistorySidebar] = useState(true);
   const activeColor = game.activeColor;
@@ -53,9 +53,7 @@ export function GameHUD({
             }}
           >
             <div style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--accent-dragonfruit-bright)' }}>
-              {worldTourCountry
-                ? `${worldTourCountry.flag} ${worldTourCountry.name.toUpperCase()} TOUR`
-                : gameMode === 'ai' ? `VS BOT (${aiDifficulty.toUpperCase()})` : 'PASS & PLAY'}
+              {gameMode === 'ai' ? `VS BOT (${aiDifficulty.toUpperCase()})` : 'PASS & PLAY'}
             </div>
             <div style={{ width: '1px', height: '20px', background: 'var(--border-glass)' }} />
             <div style={{ fontSize: '0.88rem', fontWeight: 600, color: materialAdv > 0 ? 'var(--accent-dragonfruit-bright)' : materialAdv < 0 ? 'var(--accent-violet)' : 'var(--text-muted)' }}>
@@ -83,17 +81,15 @@ export function GameHUD({
 
         {/* Black Player Info */}
         <div className="glass-panel player-card">
-          <div className="player-avatar" style={{ borderColor: worldTourCountry ? worldTourCountry.stampColor : 'var(--accent-violet)' }}>
-            {worldTourCountry ? worldTourCountry.master.avatar : '🏿'}
+          <div className="player-avatar" style={{ borderColor: 'var(--accent-violet)' }}>
+            🤖
           </div>
           <div className="player-info">
             <span className="player-name">
-              {worldTourCountry ? `${worldTourCountry.flag} ${worldTourCountry.master.name}` : gameMode === 'ai' ? `ChessX Bot` : 'Player 2 (Black)'}
+              {gameMode === 'ai' ? `ChessX Bot` : 'Player 2 (Black)'}
             </span>
             <span className="player-rating">
-              {worldTourCountry
-                ? `${worldTourCountry.master.title} (${worldTourCountry.master.rating})`
-                : gameMode === 'ai' ? `Bot (${aiDifficulty})` : 'Rating: 1500'}
+              {gameMode === 'ai' ? `Bot (${aiDifficulty})` : 'Rating: 1500'}
             </span>
           </div>
           {activeColor === 'b' && (
@@ -114,6 +110,16 @@ export function GameHUD({
           >
             <RotateCcw size={16} /> Undo
           </button>
+
+          {onToggle2D && (
+            <button
+              className="btn btn-secondary"
+              style={{ padding: '8px 16px', fontSize: '0.88rem', border: '1px solid var(--accent-dragonfruit, #ff5500)', color: '#fff' }}
+              onClick={() => { sounds.playClick(); onToggle2D(); }}
+            >
+              ♟️ Chess.com Board (2D)
+            </button>
+          )}
 
           <button
             className="btn btn-secondary"

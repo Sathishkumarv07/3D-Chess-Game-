@@ -71,13 +71,13 @@ export function Footer({ navigateTab }) {
             🎓 Tutorials &amp; Academy
           </a>
           <a
-            href="#worldtour"
-            onClick={handleNav('worldtour')}
+            href="#coach"
+            onClick={handleNav('coach')}
             style={{ color: 'var(--text-dim)', textDecoration: 'none', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', transition: 'all 0.2s' }}
-            onMouseEnter={e => e.currentTarget.style.color = '#00f0ff'}
+            onMouseEnter={e => e.currentTarget.style.color = 'var(--accent-dragonfruit-bright, #ff5500)'}
             onMouseLeave={e => e.currentTarget.style.color = 'var(--text-dim)'}
           >
-            🌍 World Tour
+            🎓 AI Coach
           </a>
           <a
             href="#puzzles"

@@ -16,14 +16,14 @@ import { LoginModal } from './components/ui/LoginModal';
 import { PuzzleView } from './components/ui/PuzzleView';
 import { ProfileView } from './components/ui/ProfileView';
 import { AcademyView } from './components/ui/AcademyView';
-import { WorldTourView } from './components/ui/WorldTourView';
+import { CoachView } from './components/ui/CoachView';
 import { Footer } from './components/ui/Footer';
 import { EvalBar } from './components/ui/EvalBar';
 import { AchievementToast } from './components/ui/AchievementToast';
 import { TIME_CONTROLS } from './components/ui/ChessClock';
 import { ChessCanvas } from './components/3d/ChessCanvas';
+import { ChessGameView } from './components/board2d/ChessGameView';
 import { detectOpening } from './data/openings';
-import { recordPassportWin } from './data/worldTour';
 
 export default function App() {
   const { recordGame } = useStats();
@@ -35,6 +35,14 @@ export default function App() {
   const [aiDifficulty, setAiDifficulty] = useState('difficult');
   const [timeControl, setTimeControl]   = useState(TIME_CONTROLS.find(t => t.id === 'rapid10'));
   const [gameStartTime, setGameStartTime] = useState(null);
+
+  const [viewMode, setViewModeState] = useState(
+    () => localStorage.getItem('chessx_view_mode') || '2d'
+  );
+  const setViewMode = (mode) => {
+    setViewModeState(mode);
+    localStorage.setItem('chessx_view_mode', mode);
+  };
 
   const [boardTheme, setBoardThemeState] = useState(
     () => localStorage.getItem('chessx_board_theme') || 'brown'
@@ -78,7 +86,6 @@ export default function App() {
   const [isOnlineModalOpen, setIsOnlineModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen]   = useState(false);
   const [eloChangeResult, setEloChangeResult]     = useState(null);
-  const [worldTourCountry, setWorldTourCountry]   = useState(null);
 
   // ── Board state ─────────────────────────────────────────────────────────────
   const [selectedSquare, setSelectedSquare] = useState(null);
@@ -128,14 +135,12 @@ export default function App() {
   const aiDiffRef           = useRef(aiDifficulty);
   const timeControlRef      = useRef(timeControl);
   const startTimeRef        = useRef(gameStartTime);
-  const worldTourCountryRef = useRef(worldTourCountry);
 
-  useEffect(() => { gameRef.current             = game;             }, [game]);
-  useEffect(() => { gameModeRef.current         = gameMode;         }, [gameMode]);
-  useEffect(() => { aiDiffRef.current           = aiDifficulty;     }, [aiDifficulty]);
-  useEffect(() => { timeControlRef.current      = timeControl;      }, [timeControl]);
-  useEffect(() => { startTimeRef.current        = gameStartTime;    }, [gameStartTime]);
-  useEffect(() => { worldTourCountryRef.current = worldTourCountry; }, [worldTourCountry]);
+  useEffect(() => { gameRef.current        = game;          }, [game]);
+  useEffect(() => { gameModeRef.current    = gameMode;      }, [gameMode]);
+  useEffect(() => { aiDiffRef.current      = aiDifficulty;  }, [aiDifficulty]);
+  useEffect(() => { timeControlRef.current = timeControl;   }, [timeControl]);
+  useEffect(() => { startTimeRef.current   = gameStartTime; }, [gameStartTime]);
 
   const endGameFull = useCallback((result, status) => {
     setResultStatus(status);
@@ -146,11 +151,6 @@ export default function App() {
     const diff      = aiDiffRef.current;
     const tc        = timeControlRef.current;
     const startTime = startTimeRef.current;
-    const wtCountry = worldTourCountryRef.current;
-
-    if (result === 'win' && wtCountry) {
-      recordPassportWin(wtCountry.id);
-    }
 
     const duration = startTime
       ? (() => { const s = Math.floor((Date.now() - startTime) / 1000); return `${Math.floor(s/60)}m ${s%60}s`; })()
@@ -160,13 +160,8 @@ export default function App() {
     const opening = (() => { try { const o = detectOpening(sans); return o?.name || '—'; } catch { return '—'; } })();
     const modeId  = tc?.id || 'unlimited';
 
-    const opponent = wtCountry
-      ? `${wtCountry.flag} ${wtCountry.master.name}`
-      : gMode === 'ai' ? `ChessX Bot (${diff.toUpperCase()})` : 'Local Player';
-
-    const opponentElo = wtCountry
-      ? wtCountry.master.rating
-      : gMode === 'ai' ? (diff === 'difficult' || diff === 'master' ? 1800 : diff === 'hard' || diff === 'club' ? 1400 : 800) : 1200;
+    const opponent = gMode === 'ai' ? `ChessX Bot (${diff.toUpperCase()})` : 'Local Player';
+    const opponentElo = gMode === 'ai' ? (diff === 'difficult' || diff === 'master' ? 1800 : diff === 'hard' || diff === 'club' ? 1400 : 800) : 1200;
 
     const { eloChange, newElo } = recordGame(result, {
       opponent,
@@ -230,6 +225,45 @@ export default function App() {
     }, 350);
   }, [endGameFull]);
 
+  // ── Execute a verified move ────────────────────────────────────────────────
+  const executeMove = useCallback((move, promotionPiece = 'q') => {
+    if (isGameOver || isAiThinkingRef.current) return;
+
+    const moveRes = game.makeMove(move, promotionPiece);
+    if (moveRes) {
+      moveRes.captured ? sounds.playCapture() : sounds.playMove();
+      if (moveRes.inCheck) {
+        sounds.playCheck();
+        setKingInCheckPos(game.findKing(game.activeColor));
+      } else {
+        setKingInCheckPos(null);
+      }
+      setLastMove({ from: moveRes.from, to: moveRes.to });
+      setSelectedSquare(null);
+      setLegalMoves([]);
+
+      const updatedGame = new ChessGame(game.generateFen());
+      updatedGame.moveLog = [...game.moveLog];
+      updatedGame.history = [...game.history];
+      setGame(updatedGame);
+
+      if (moveRes.isCheckmate) {
+        endGameFull(
+          moveRes.color === 'w' ? 'win' : 'loss',
+          moveRes.color === 'w' ? 'WHITE WINS BY CHECKMATE!' : 'BLACK WINS BY CHECKMATE!'
+        );
+        return;
+      } else if (moveRes.isStalemate) {
+        endGameFull('draw', 'DRAW BY STALEMATE');
+        return;
+      }
+
+      if (gameMode === 'ai' && updatedGame.activeColor === 'b') {
+        triggerAiMove(updatedGame);
+      }
+    }
+  }, [game, isGameOver, gameMode, triggerAiMove, endGameFull]);
+
   // ── Player square click ─────────────────────────────────────────────────────
   const handleSquareClick = useCallback((row, col) => {
     if (isGameOver || isAiThinkingRef.current) return;
@@ -237,40 +271,8 @@ export default function App() {
     if (selectedSquare) {
       const targetMove = legalMoves.find(m => m.to.row === row && m.to.col === col);
       if (targetMove) {
-        const moveRes = game.makeMove(targetMove);
-        if (moveRes) {
-          moveRes.captured ? sounds.playCapture() : sounds.playMove();
-          if (moveRes.inCheck) {
-            sounds.playCheck();
-            setKingInCheckPos(game.findKing(game.activeColor));
-          } else {
-            setKingInCheckPos(null);
-          }
-          setLastMove({ from: moveRes.from, to: moveRes.to });
-          setSelectedSquare(null);
-          setLegalMoves([]);
-
-          const updatedGame = new ChessGame(game.generateFen());
-          updatedGame.moveLog = [...game.moveLog];
-          updatedGame.history = [...game.history];
-          setGame(updatedGame);
-
-          if (moveRes.isCheckmate) {
-            endGameFull(
-              moveRes.color === 'w' ? 'win' : 'loss',
-              moveRes.color === 'w' ? 'WHITE WINS BY CHECKMATE!' : 'BLACK WINS BY CHECKMATE!'
-            );
-            return;
-          } else if (moveRes.isStalemate) {
-            endGameFull('draw', 'DRAW BY STALEMATE');
-            return;
-          }
-
-          if (gameMode === 'ai' && updatedGame.activeColor === 'b') {
-            triggerAiMove(updatedGame);
-          }
-          return;
-        }
+        executeMove(targetMove, 'q');
+        return;
       }
     }
 
@@ -283,7 +285,7 @@ export default function App() {
       setSelectedSquare(null);
       setLegalMoves([]);
     }
-  }, [game, selectedSquare, legalMoves, isGameOver, gameMode, triggerAiMove, endGameFull]);
+  }, [game, selectedSquare, legalMoves, isGameOver, executeMove]);
 
   // ── Automatic AI turn monitoring ───────────────────────────────────────────
   useEffect(() => {
@@ -299,12 +301,11 @@ export default function App() {
   }, [game, gameMode, activeTab, isGameOver, triggerAiMove]);
 
   // ── Start a new game ────────────────────────────────────────────────────────
-  const startGameMode = (mode, difficulty = 'master', wtCountry = null) => {
+  const startGameMode = (mode, difficulty = 'master') => {
     const newGame = new ChessGame();
     setGame(newGame);
     setGameMode(mode);
     setAiDifficulty(difficulty);
-    setWorldTourCountry(wtCountry);
     setSelectedSquare(null);
     setLegalMoves([]);
     setLastMove(null);
@@ -315,13 +316,6 @@ export default function App() {
     setEloChangeResult(null);
     setGameStartTime(Date.now());
     setActiveTab('game');
-  };
-
-  const handleStartWorldTourMatch = (country) => {
-    setWorldTourCountry(country);
-    setBoardTheme(country.boardTheme);
-    setBgEnvironment(country.environment);
-    startGameMode('ai', country.difficulty, country);
   };
 
   const handleStartOnlineGame = () => startGameMode('online', 'master');
@@ -376,46 +370,70 @@ export default function App() {
 
         {activeTab === 'game' && (
           <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-            {/* Evaluation Bar */}
-            <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', height: '60%', zIndex: 10 }}>
-              <EvalBar evaluation={typeof game.getMaterialAdvantage === 'function' ? game.getMaterialAdvantage() : 0} />
-            </div>
+            {viewMode === '2d' ? (
+              <ChessGameView
+                game={game}
+                selectedSquare={selectedSquare}
+                legalMoves={legalMoves}
+                lastMove={lastMove}
+                kingInCheckPos={kingInCheckPos}
+                gameMode={gameMode}
+                aiDifficulty={aiDifficulty}
+                onSquareClick={handleSquareClick}
+                onMakeMove={executeMove}
+                onUndo={handleUndo}
+                onNewGame={() => startGameMode(gameMode, aiDifficulty)}
+                onResign={handleResign}
+                timeControl={timeControl}
+                onTimeOut={handleTimeOut}
+                soundMuted={soundMuted}
+                setSoundMuted={setSoundMuted}
+                onToggle3D={() => setViewMode('3d')}
+              />
+            ) : (
+              <>
+                {/* Evaluation Bar */}
+                <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', height: '60%', zIndex: 10 }}>
+                  <EvalBar evaluation={typeof game.getMaterialAdvantage === 'function' ? game.getMaterialAdvantage() : 0} />
+                </div>
 
-            <ChessCanvas
-              game={game}
-              selectedSquare={selectedSquare}
-              legalMoves={legalMoves}
-              lastMove={lastMove}
-              kingInCheckPos={kingInCheckPos}
-              theme={boardTheme}
-              bgEnvironment={bgEnvironment}
-              setBgEnvironment={setBgEnvironment}
-              isSunFlipped={isSunFlipped}
-              setIsSunFlipped={setIsSunFlipped}
-              isTorchOn={isTorchOn}
-              setIsTorchOn={setIsTorchOn}
-              lowSpecMode={lowSpecMode}
-              onSquareClick={handleSquareClick}
-              onPieceClick={handleSquareClick}
-            />
+                <ChessCanvas
+                  game={game}
+                  selectedSquare={selectedSquare}
+                  legalMoves={legalMoves}
+                  lastMove={lastMove}
+                  kingInCheckPos={kingInCheckPos}
+                  theme={boardTheme}
+                  bgEnvironment={bgEnvironment}
+                  setBgEnvironment={setBgEnvironment}
+                  isSunFlipped={isSunFlipped}
+                  setIsSunFlipped={setIsSunFlipped}
+                  isTorchOn={isTorchOn}
+                  setIsTorchOn={setIsTorchOn}
+                  lowSpecMode={lowSpecMode}
+                  onSquareClick={handleSquareClick}
+                  onPieceClick={handleSquareClick}
+                />
 
-            <GameHUD
-              game={game}
-              gameMode={gameMode}
-              aiDifficulty={aiDifficulty}
-              worldTourCountry={worldTourCountry}
-              onUndo={handleUndo}
-              onNewGame={() => startGameMode(gameMode, aiDifficulty, worldTourCountry)}
-              onResign={handleResign}
-              timeControl={timeControl}
-              onTimeOut={handleTimeOut}
-              bgEnvironment={bgEnvironment}
-              setBgEnvironment={setBgEnvironment}
-            />
+                <GameHUD
+                  game={game}
+                  gameMode={gameMode}
+                  aiDifficulty={aiDifficulty}
+                  onUndo={handleUndo}
+                  onNewGame={() => startGameMode(gameMode, aiDifficulty)}
+                  onResign={handleResign}
+                  timeControl={timeControl}
+                  onTimeOut={handleTimeOut}
+                  bgEnvironment={bgEnvironment}
+                  setBgEnvironment={setBgEnvironment}
+                  onToggle2D={() => setViewMode('2d')}
+                />
+              </>
+            )}
           </div>
         )}
 
-        {activeTab === 'worldtour'   && <WorldTourView onStartChallenge={handleStartWorldTourMatch} />}
+        {activeTab === 'coach'       && <CoachView onStartGame={(mode, diff) => startGameMode(mode || 'ai', diff || 'easy')} />}
         {activeTab === 'leaderboard' && <LeaderboardView />}
         {activeTab === 'history'     && <HistoryView />}
         {activeTab === 'puzzles'     && <PuzzleView />}

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Volume2, VolumeX, Settings, User, LogOut, ChevronDown, BookOpen, Zap, Globe } from 'lucide-react';
+import { Volume2, VolumeX, Settings, User, LogOut, ChevronDown, BookOpen, Zap, Sparkles } from 'lucide-react';
 import { sounds } from '../../audio/soundSystem';
 import { useAuth } from '../../context/AuthContext';
 
@@ -92,11 +92,11 @@ export function Navbar({ activeTab, setActiveTab, soundMuted, setSoundMuted, low
           Tutorials
         </li>
         <li
-          className={`nav-item ${activeTab === 'worldtour' ? 'active' : ''}`}
+          className={`nav-item ${activeTab === 'coach' ? 'active' : ''}`}
           style={{ padding: '5px 11px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '4px' }}
-          onClick={() => { sounds.playClick(); setActiveTab('worldtour'); }}
+          onClick={() => { sounds.playClick(); setActiveTab('coach'); }}
         >
-          <Globe size={13} /> World Tour
+          <Sparkles size={13} /> Coach
         </li>
         <li
           className={`nav-item ${activeTab === 'leaderboard' ? 'active' : ''}`}
