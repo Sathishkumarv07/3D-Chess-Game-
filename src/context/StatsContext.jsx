@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { ACHIEVEMENTS } from '../data/achievements';
+import { api } from '../services/api';
 
 const StatsContext = createContext(null);
 
@@ -112,6 +113,13 @@ export function StatsProvider({ children }) {
     // Check achievements
     const ctx = { ...gameContext, result, eloChange: change };
     checkAchievements(newStats, unlocked, ctx);
+
+    // Sync to backend asynchronously
+    api.stats.recordGame(result, {
+      ...gameContext,
+      currentElo: stats.elo,
+      opponentElo,
+    }).catch(() => {});
 
     return { eloChange: change, newElo };
   }, [stats, history, unlocked, checkAchievements]);

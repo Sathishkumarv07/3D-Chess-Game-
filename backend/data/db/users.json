@@ -1,0 +1,10 @@
+[
+  {
+    "id": "usr_1f780e3f8954",
+    "email": "test@example.com",
+    "name": "Tester",
+    "passwordHash": "ef92b778bafe771e89245b89ecbc08a44a4e166c06659911881f383d4473e94f",
+    "elo": 1200,
+    "createdAt": "2026-11-26T04:27:01.761338+00:00"
+  }
+]

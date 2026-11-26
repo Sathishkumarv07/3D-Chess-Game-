@@ -1,0 +1,14 @@
+{
+  "tok_3f79f5f2a7236e02e99ea290fe08fcf5": {
+    "userId": "usr_1f780e3f8954",
+    "email": "test@example.com",
+    "name": "Tester",
+    "elo": 1200
+  },
+  "tok_560d67e9c8c8b2d4e960ec79673b68f6": {
+    "userId": "usr_1f780e3f8954",
+    "email": "test@example.com",
+    "name": "Tester",
+    "elo": 1200
+  }
+}

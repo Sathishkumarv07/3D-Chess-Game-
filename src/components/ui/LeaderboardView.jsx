@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Trophy, Medal, Flame, Crown } from 'lucide-react';
 import { useStats } from '../../context/StatsContext';
 import { useAuth } from '../../context/AuthContext';
+import { api } from '../../services/api';
 
-// Static leaderboard seed (top players)
+// Static leaderboard seed (fallback when offline)
 const LEADERBOARD_SEED = [
   { name: 'Magnus_3D',      elo: 2882, wins: 412, winRate: 84, streak: 12, avatar: '👑' },
   { name: 'Hikaru_Stream',  elo: 2840, wins: 389, winRate: 81, streak: 8,  avatar: '⚡' },
@@ -17,6 +18,15 @@ const LEADERBOARD_SEED = [
 export function LeaderboardView() {
   const { stats } = useStats();
   const { user } = useAuth();
+  const [serverList, setServerList] = useState(null);
+
+  useEffect(() => {
+    api.stats.getLeaderboard().then(res => {
+      if (res && res.success && res.leaderboard) {
+        setServerList(res.leaderboard);
+      }
+    }).catch(() => {});
+  }, []);
 
   const displayName = user?.name || 'You';
   const total = stats.wins + stats.losses + stats.draws;
@@ -33,8 +43,11 @@ export function LeaderboardView() {
     isYou:   true,
   };
 
+  const baseList = serverList || LEADERBOARD_SEED;
+  const filteredBase = baseList.filter(e => e.name !== displayName);
+
   // Merge and sort
-  const allEntries = [...LEADERBOARD_SEED, userEntry]
+  const allEntries = [...filteredBase, userEntry]
     .sort((a, b) => b.elo - a.elo)
     .map((e, i) => ({ ...e, rank: i + 1 }));
 

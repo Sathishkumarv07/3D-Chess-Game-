@@ -1,14 +1,21 @@
 import React, { useState } from 'react';
-import { Globe, Copy, Check, Users, Play, X } from 'lucide-react';
+import { Globe, Copy, Check, Users, Play, X, AlertCircle } from 'lucide-react';
 import { sounds } from '../../audio/soundSystem';
+import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 
 export function OnlineModal({ isOpen, onClose, onStartOnlineGame }) {
+  const { user } = useAuth();
   const [roomCode, setRoomCode] = useState(() => Math.random().toString(36).substring(2, 8).toUpperCase());
   const [inputCode, setInputCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen) return null;
+
+  const playerName = user?.name || 'Player 1';
+  const playerId = user?.email || ('p_' + Math.random().toString(36).substring(2, 7));
 
   const handleCopyCode = () => {
     sounds.playClick();
@@ -17,23 +24,45 @@ export function OnlineModal({ isOpen, onClose, onStartOnlineGame }) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleJoinRoom = () => {
-    if (!inputCode.trim()) return;
+  const handleJoinRoom = async () => {
+    const code = inputCode.trim().toUpperCase();
+    if (!code) return;
+    setErrorMsg('');
     sounds.playClick();
     setIsSearching(true);
-    setTimeout(() => {
+
+    try {
+      const res = await api.rooms.join(code, playerName, playerId);
       setIsSearching(false);
-      onStartOnlineGame(inputCode.toUpperCase());
-    }, 1200);
+      if (res && res.success) {
+        onStartOnlineGame(code, res.color, res.room);
+      } else {
+        setErrorMsg(res?.error || 'Room not found. Check the code and try again.');
+      }
+    } catch (_) {
+      setIsSearching(false);
+      // Fallback: start local room
+      onStartOnlineGame(code, 'b');
+    }
   };
 
-  const handleCreateRoom = () => {
+  const handleCreateRoom = async () => {
+    setErrorMsg('');
     sounds.playClick();
     setIsSearching(true);
-    setTimeout(() => {
+
+    try {
+      const res = await api.rooms.create(playerName, playerId);
       setIsSearching(false);
-      onStartOnlineGame(roomCode);
-    }, 1200);
+      if (res && res.success) {
+        onStartOnlineGame(res.roomCode, 'w', res.room);
+      } else {
+        onStartOnlineGame(roomCode, 'w');
+      }
+    } catch (_) {
+      setIsSearching(false);
+      onStartOnlineGame(roomCode, 'w');
+    }
   };
 
   return (
@@ -75,6 +104,26 @@ export function OnlineModal({ isOpen, onClose, onStartOnlineGame }) {
           </div>
         ) : (
           <div>
+            {errorMsg && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  background: 'rgba(239, 68, 68, 0.15)',
+                  border: '1px solid #ef4444',
+                  color: '#ff8585',
+                  fontSize: '0.86rem',
+                  marginBottom: '1rem',
+                }}
+              >
+                <AlertCircle size={16} />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
             {/* Create Room Box */}
             <div
               style={{

@@ -24,6 +24,7 @@ import { TIME_CONTROLS } from './components/ui/ChessClock';
 import { ChessCanvas } from './components/3d/ChessCanvas';
 import { ChessGameView } from './components/board2d/ChessGameView';
 import { detectOpening } from './data/openings';
+import { MultiplayerRoomClient } from './services/multiplayer';
 
 export default function App() {
   const { recordGame } = useStats();
@@ -86,6 +87,9 @@ export default function App() {
   const [isOnlineModalOpen, setIsOnlineModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen]   = useState(false);
   const [eloChangeResult, setEloChangeResult]     = useState(null);
+  const [onlineRoomCode, setOnlineRoomCode]       = useState(null);
+  const [onlineColor, setOnlineColor]             = useState('w');
+  const multiplayerClientRef                      = useRef(null);
 
   // ── Board state ─────────────────────────────────────────────────────────────
   const [selectedSquare, setSelectedSquare] = useState(null);
@@ -260,9 +264,11 @@ export default function App() {
 
       if (gameMode === 'ai' && updatedGame.activeColor === 'b') {
         triggerAiMove(updatedGame);
+      } else if (gameMode === 'online' && multiplayerClientRef.current) {
+        multiplayerClientRef.current.sendMove(move, moveRes.san, updatedGame.generateFen(), onlineColor);
       }
     }
-  }, [game, isGameOver, gameMode, triggerAiMove, endGameFull]);
+  }, [game, isGameOver, gameMode, onlineColor, triggerAiMove, endGameFull]);
 
   // ── Player square click ─────────────────────────────────────────────────────
   const handleSquareClick = useCallback((row, col) => {
@@ -318,7 +324,36 @@ export default function App() {
     setActiveTab('game');
   };
 
-  const handleStartOnlineGame = () => startGameMode('online', 'master');
+  const handleStartOnlineGame = (roomCode, color = 'w', roomData = null) => {
+    setOnlineRoomCode(roomCode);
+    setOnlineColor(color);
+    startGameMode('online', 'master');
+
+    if (multiplayerClientRef.current) {
+      multiplayerClientRef.current.disconnect();
+    }
+
+    const client = new MultiplayerRoomClient(roomCode, (event) => {
+      if (event.type === 'move_made') {
+        const { move, fen, san } = event;
+        setGame(prev => {
+          if (prev.generateFen() !== fen) {
+            const nextG = new ChessGame(fen);
+            nextG.moveLog = [...prev.moveLog, { ...move, san }];
+            sounds.playMove();
+            setLastMove({ from: move.from, to: move.to });
+            return nextG;
+          }
+          return prev;
+        });
+      } else if (event.type === 'game_over') {
+        endGameFull('draw', event.result || 'Game Over');
+      }
+    });
+
+    client.connect();
+    multiplayerClientRef.current = client;
+  };
 
   const handleUndo = () => {
     if (game.history.length === 0) return;
@@ -333,6 +368,9 @@ export default function App() {
   };
 
   const handleResign = () => {
+    if (gameMode === 'online' && multiplayerClientRef.current) {
+      multiplayerClientRef.current.resign(onlineColor);
+    }
     const result = game.activeColor === 'w' ? 'loss' : 'win';
     const status = game.activeColor === 'w' ? 'BLACK WINS BY RESIGNATION' : 'WHITE WINS BY RESIGNATION';
     endGameFull(result, status);

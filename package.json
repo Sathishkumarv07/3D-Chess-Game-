@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "backend": "python backend/run.py",
+    "dev:backend": "python backend/run.py",
+    "dev:frontend": "vite",
+    "dev:all": "node scripts/start_fullstack.cjs",
     "build": "vite build",
     "preview": "vite preview",
     "showcase": "vite --open /showcase.html",

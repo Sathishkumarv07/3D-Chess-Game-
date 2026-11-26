@@ -1,0 +1,58 @@
+[
+  {
+    "name": "Magnus_3D",
+    "elo": 2882,
+    "wins": 412,
+    "winRate": 84,
+    "streak": 12,
+    "avatar": "👑"
+  },
+  {
+    "name": "Hikaru_Stream",
+    "elo": 2840,
+    "wins": 389,
+    "winRate": 81,
+    "streak": 8,
+    "avatar": "⚡"
+  },
+  {
+    "name": "Grandmaster_AI",
+    "elo": 2750,
+    "wins": 301,
+    "winRate": 79,
+    "streak": 5,
+    "avatar": "🤖"
+  },
+  {
+    "name": "CyberKnight99",
+    "elo": 2420,
+    "wins": 210,
+    "winRate": 72,
+    "streak": 3,
+    "avatar": "🛡️"
+  },
+  {
+    "name": "VortexGambit",
+    "elo": 2310,
+    "wins": 178,
+    "winRate": 68,
+    "streak": 2,
+    "avatar": "🌀"
+  },
+  {
+    "name": "ChessEnthusiast",
+    "elo": 2190,
+    "wins": 145,
+    "winRate": 64,
+    "streak": 1,
+    "avatar": "♟️"
+  },
+  {
+    "name": "QuantumMaster",
+    "elo": 2050,
+    "wins": 123,
+    "winRate": 60,
+    "streak": 4,
+    "avatar": "⚛️"
+  }
+]

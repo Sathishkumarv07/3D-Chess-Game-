@@ -1,9 +1,11 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { api } from '../services/api';
 
 const AuthContext = createContext(null);
 
 // ─── Storage Keys ────────────────────────────────────────────────────────────
 const SESSION_KEY  = 'chessx_session';   // logged-in user
+const TOKEN_KEY    = 'chessx_token';     // auth token
 const ACCOUNTS_KEY = 'chessx_accounts';  // registered local accounts
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -53,10 +55,23 @@ export function AuthProvider({ children }) {
   });
 
   // Persist session helper
-  const persist = (userData) => {
+  const persist = (userData, token = null) => {
     setUser(userData);
     localStorage.setItem(SESSION_KEY, JSON.stringify(userData));
+    if (token) localStorage.setItem(TOKEN_KEY, token);
   };
+
+  // Check auth session with backend on load
+  useEffect(() => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) {
+      api.auth.me().then(res => {
+        if (res && res.success && res.user) {
+          persist(res.user, token);
+        }
+      }).catch(() => {});
+    }
+  }, []);
 
   // ── Google Sign-In ──────────────────────────────────────────────────────────
   const signInWithGoogle = (credentialResponse) => {
@@ -72,8 +87,8 @@ export function AuthProvider({ children }) {
     return { ok: true };
   };
 
-  // ── Local Sign-Up ──────────────────────────────────────────────────────────
-  const signUpWithEmail = (username, email, password) => {
+  // ── Local / Backend Sign-Up ────────────────────────────────────────────────
+  const signUpWithEmail = async (username, email, password) => {
     username = username.trim();
     email    = email.trim().toLowerCase();
 
@@ -82,10 +97,22 @@ export function AuthProvider({ children }) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' };
     if (password.length < 6) return { error: 'Password must be at least 6 characters.' };
 
+    // Try backend registration first
+    try {
+      const res = await api.auth.register(email, password, username);
+      if (res && res.success) {
+        persist(res.user, res.token);
+        return { ok: true };
+      }
+      if (res && res.error) {
+        return { error: res.error };
+      }
+    } catch (_) {}
+
+    // Fallback: local storage account
     const accounts = getAccounts();
     if (accounts[email]) return { error: 'An account with that email already exists.' };
 
-    // Check username uniqueness
     const usernameTaken = Object.values(accounts).some(a => a.username.toLowerCase() === username.toLowerCase());
     if (usernameTaken) return { error: 'That username is already taken.' };
 
@@ -96,10 +123,23 @@ export function AuthProvider({ children }) {
     return { ok: true };
   };
 
-  // ── Local Sign-In ──────────────────────────────────────────────────────────
-  const signInWithEmail = (email, password) => {
+  // ── Local / Backend Sign-In ────────────────────────────────────────────────
+  const signInWithEmail = async (email, password) => {
     email = email.trim().toLowerCase();
 
+    // Try backend login first
+    try {
+      const res = await api.auth.login(email, password);
+      if (res && res.success) {
+        persist(res.user, res.token);
+        return { ok: true };
+      }
+      if (res && res.error) {
+        return { error: res.error };
+      }
+    } catch (_) {}
+
+    // Fallback: local storage account
     const accounts = getAccounts();
     const account  = accounts[email];
     if (!account) return { error: 'No account found with that email.' };
@@ -114,6 +154,7 @@ export function AuthProvider({ children }) {
     if (window.google?.accounts?.id) window.google.accounts.id.disableAutoSelect();
     setUser(null);
     localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(TOKEN_KEY);
   };
 
   return (
