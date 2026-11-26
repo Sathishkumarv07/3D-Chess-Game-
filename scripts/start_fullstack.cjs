@@ -17,7 +17,7 @@ const npxCmd = isWin ? 'npx.cmd' : 'npx';
 const clientProcess = spawn(npxCmd, ['vite'], {
   stdio: 'inherit',
   shell: true,
-  cwd: path.join(__dirname, '..'),
+  cwd: path.join(__dirname, '../frontend'),
 });
 
 function cleanup() {

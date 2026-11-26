@@ -4,14 +4,15 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "npm --prefix frontend run dev",
+    "frontend": "npm --prefix frontend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
     "backend": "python backend/run.py",
     "dev:backend": "python backend/run.py",
-    "dev:frontend": "vite",
     "dev:all": "node scripts/start_fullstack.cjs",
-    "build": "vite build",
-    "preview": "vite preview",
-    "showcase": "vite --open /showcase.html",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "showcase": "npm --prefix frontend run showcase",
     "combine:all": "node scripts/combine_by_language.cjs"
   },
   "dependencies": {
