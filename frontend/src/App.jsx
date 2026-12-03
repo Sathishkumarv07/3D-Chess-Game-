@@ -7,7 +7,6 @@ import { useStats } from './context/StatsContext';
 import { Navbar } from './components/ui/Navbar';
 import { DashboardView } from './components/ui/DashboardView';
 import { GameHUD } from './components/ui/GameHUD';
-import { LeaderboardView } from './components/ui/LeaderboardView';
 import { HistoryView } from './components/ui/HistoryView';
 import { SettingsModal } from './components/ui/SettingsModal';
 import { GameOverModal } from './components/ui/GameOverModal';
@@ -475,7 +474,6 @@ export default function App() {
         )}
 
         {activeTab === 'coach'       && <CoachView onStartGame={(mode, diff) => startGameMode(mode || 'ai', diff || 'easy')} />}
-        {activeTab === 'leaderboard' && <LeaderboardView />}
         {activeTab === 'history'     && <HistoryView />}
         {activeTab === 'puzzles'     && <PuzzleView />}
         {activeTab === 'academy'     && <AcademyView />}

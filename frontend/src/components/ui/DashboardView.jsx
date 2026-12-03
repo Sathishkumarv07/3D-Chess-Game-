@@ -254,18 +254,6 @@ export function DashboardView({
         navigateTab?.('academy');
       },
     },
-    {
-      id: 'leaderboard',
-      title: 'Leaderboard',
-      subtitle: 'Global player ELO standings & match history',
-      icon: '🏆',
-      accent: '#eab308',
-      badge: 'RANKS',
-      onClick: () => {
-        sounds.playClick();
-        navigateTab?.('leaderboard');
-      },
-    },
   ];
 
   const quickTimeControls = [

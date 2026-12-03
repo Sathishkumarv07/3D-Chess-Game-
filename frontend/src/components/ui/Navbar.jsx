@@ -99,13 +99,6 @@ export function Navbar({ activeTab, setActiveTab, soundMuted, setSoundMuted, low
           <Sparkles size={13} /> Coach
         </li>
         <li
-          className={`nav-item ${activeTab === 'leaderboard' ? 'active' : ''}`}
-          style={{ padding: '5px 11px', fontSize: '0.82rem' }}
-          onClick={() => { sounds.playClick(); setActiveTab('leaderboard'); }}
-        >
-          Leaderboard
-        </li>
-        <li
           className={`nav-item ${activeTab === 'history' ? 'active' : ''}`}
           style={{ padding: '5px 11px', fontSize: '0.82rem' }}
           onClick={() => { sounds.playClick(); setActiveTab('history'); }}

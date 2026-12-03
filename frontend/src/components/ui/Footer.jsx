@@ -97,15 +97,6 @@ export function Footer({ navigateTab }) {
           >
             🤖 Play vs Bot
           </a>
-          <a
-            href="#leaderboard"
-            onClick={handleNav('leaderboard')}
-            style={{ color: 'var(--text-dim)', textDecoration: 'none', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px', transition: 'all 0.2s' }}
-            onMouseEnter={e => e.currentTarget.style.color = '#f59e0b'}
-            onMouseLeave={e => e.currentTarget.style.color = 'var(--text-dim)'}
-          >
-            🏆 Leaderboard
-          </a>
         </div>
       </div>
     </footer>
