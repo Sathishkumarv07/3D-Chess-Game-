@@ -400,6 +400,9 @@ export default function App() {
           <DashboardView
             startGameMode={startGameMode}
             openOnlineModal={() => setIsOnlineModalOpen(true)}
+            navigateTab={navigateTab}
+            timeControl={timeControl}
+            setTimeControl={setTimeControl}
             boardTheme={boardTheme}
             bgEnvironment={bgEnvironment}
             lowSpecMode={lowSpecMode}

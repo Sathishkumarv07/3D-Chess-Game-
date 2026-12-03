@@ -1,15 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Play, Bot, Users, Globe, ChevronRight, Zap, Brain, Trophy,
-  Clock, BarChart2, Puzzle, Tv2, Swords, BookOpen, Star, Flame, GraduationCap
+  Clock, BarChart2, Puzzle, Tv2, BookOpen, GraduationCap,
+  Shield, History, Flame, Sparkles
 } from 'lucide-react';
 import { sounds } from '../../audio/soundSystem';
 import { InteractiveHeroBoard } from '../3d/InteractiveHeroBoard';
+import { ChessPieceSVG } from '../board2d/ChessPieces';
+import { TIME_CONTROLS } from './ChessClock';
 import { useAuth } from '../../context/AuthContext';
 import { useStats } from '../../context/StatsContext';
 
 // ─── Animated Counter ─────────────────────────────────────────────────────────
-function AnimatedCounter({ target, suffix = '', duration = 1800 }) {
+function AnimatedCounter({ target, suffix = '', duration = 1600 }) {
   const [count, setCount] = useState(0);
   const ref = useRef(null);
   const started = useRef(false);
@@ -41,506 +44,662 @@ function AnimatedCounter({ target, suffix = '', duration = 1800 }) {
   );
 }
 
-// ─── AI Difficulty Config ─────────────────────────────────────────────────────
-const DIFFICULTIES = [
+// ─── Chess.com Bot Personalities ──────────────────────────────────────────────
+const BOTS = [
   {
     id: 'easy',
+    name: 'Jimmy',
     label: 'Easy',
-    subtitle: 'Beginner Friendly',
+    subtitle: 'Beginner friendly bot',
+    elo: '800',
     emoji: '🌱',
-    elo: '~800 ELO',
-    color: '#22c55e',
-    bg: 'rgba(34,197,94,0.12)',
-    border: 'rgba(34,197,94,0.3)',
+    color: '#81b64c',
+    bg: 'rgba(129, 182, 76, 0.14)',
+    border: 'rgba(129, 182, 76, 0.45)',
   },
   {
     id: 'hard',
-    label: 'Hard',
-    subtitle: 'Intermediate Level',
+    name: 'Nadia',
+    label: 'Intermediate',
+    subtitle: 'Sharp club-level tactics',
+    elo: '1400',
     emoji: '⚔️',
-    elo: '~1400 ELO',
     color: '#f59e0b',
-    bg: 'rgba(245,158,11,0.12)',
-    border: 'rgba(245,158,11,0.3)',
+    bg: 'rgba(245, 158, 11, 0.14)',
+    border: 'rgba(245, 158, 11, 0.45)',
   },
   {
     id: 'difficult',
-    label: 'Difficult',
-    subtitle: 'Master Level AI',
+    name: 'Nelson',
+    label: 'Master',
+    subtitle: 'Ruthless Grandmaster AI',
+    elo: '1800',
     emoji: '👑',
-    elo: '~1800 ELO',
-    color: 'var(--accent-dragonfruit-bright)',
-    bg: 'rgba(255,0,127,0.14)',
-    border: 'rgba(255,0,127,0.4)',
+    color: '#ff5500',
+    bg: 'rgba(255, 85, 0, 0.14)',
+    border: 'rgba(255, 85, 0, 0.45)',
   },
 ];
 
-// ─── Time Controls ────────────────────────────────────────────────────────────
-const TIME_OPTIONS = [
-  { id: 'bullet1',  label: '1+0',   name: 'Bullet',   icon: '⚡' },
-  { id: 'blitz3',   label: '3+2',   name: 'Blitz',    icon: '🔥' },
-  { id: 'rapid10',  label: '10+0',  name: 'Rapid',    icon: '⏱️' },
-  { id: 'unlim',    label: '∞',     name: 'Unlimited',icon: '🕰️' },
+// ─── Chess.com Style Static Preview Mini Board ────────────────────────────────
+const PREVIEW_BOARD = [
+  ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'],
+  ['p', 'p', 'p', 'p', null, 'p', 'p', 'p'],
+  [null, null, null, null, null, null, null, null],
+  [null, null, null, null, 'p', null, null, null],
+  [null, null, null, null, 'P', null, null, null],
+  [null, null, null, null, null, 'N', null, null],
+  ['P', 'P', 'P', 'P', null, 'P', 'P', 'P'],
+  ['R', 'N', 'B', 'Q', 'K', 'B', null, 'R'],
 ];
 
-// ─── Feature Cards ────────────────────────────────────────────────────────────
-const FEATURES = [
-  { icon: <Zap size={22} />,      title: 'Real-Time 3D Board',     desc: 'Powered by Three.js & React Three Fiber with physics-based animations', color: '#00f0ff' },
-  { icon: <Brain size={22} />,    title: 'Advanced AI Engine',      desc: 'Minimax with Alpha-Beta pruning, PST tables & 3 difficulty levels',     color: '#ff007f' },
-  { icon: <Puzzle size={22} />,   title: 'Daily Chess Puzzles',     desc: 'Sharpen your tactics with fresh puzzles updated every day',             color: '#a855f7' },
-  { icon: <Clock size={22} />,    title: 'Time Controls',           desc: 'Bullet, Blitz, Rapid & Classical modes for every play style',           color: '#f59e0b' },
-  { icon: <BarChart2 size={22} />,title: 'ELO Rating System',       desc: 'Standard ELO tracking with win/loss/draw statistics and history',       color: '#22c55e' },
-  { icon: <GraduationCap size={22} />,title: 'AI Chess Coach',          desc: 'Interactive lessons, tactical drills, and real-time Grandmaster feedback', color: '#ff5500' },
-];
+function MiniChessComPreview() {
+  return (
+    <div
+      style={{
+        width: '100%',
+        maxWidth: '340px',
+        aspectRatio: '1 / 1',
+        borderRadius: '8px',
+        overflow: 'hidden',
+        display: 'grid',
+        gridTemplateRows: 'repeat(8, 1fr)',
+        gridTemplateColumns: 'repeat(8, 1fr)',
+        border: '4px solid #312e2b',
+        boxShadow: '0 20px 50px rgba(0, 0, 0, 0.65)',
+        flexShrink: 0,
+      }}
+    >
+      {PREVIEW_BOARD.map((rowArr, r) =>
+        rowArr.map((cell, c) => {
+          const isLight = (r + c) % 2 === 0;
+          const isHighlight = (r === 6 && c === 4) || (r === 4 && c === 4);
+          let bg = isLight ? '#eeeed2' : '#769656';
+          if (isHighlight) bg = isLight ? '#f6f669' : '#baca44';
+          const color = cell ? (cell === cell.toUpperCase() ? 'w' : 'b') : null;
 
-// ─── Main Dashboard ───────────────────────────────────────────────────────────
-export function DashboardView({ startGameMode, openOnlineModal, boardTheme, bgEnvironment, lowSpecMode = false }) {
+          return (
+            <div
+              key={`${r}-${c}`}
+              style={{
+                background: bg,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '2px',
+              }}
+            >
+              {cell && <ChessPieceSVG type={cell.toLowerCase()} color={color} size="92%" />}
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+// ─── Main Dashboard (Chess.com Home Layout) ───────────────────────────────────
+export function DashboardView({
+  startGameMode,
+  openOnlineModal,
+  navigateTab,
+  timeControl,
+  setTimeControl,
+  boardTheme,
+  bgEnvironment,
+  lowSpecMode = false,
+}) {
   const { user } = useAuth();
   const { stats } = useStats();
 
-  const [selectedDiff, setSelectedDiff]         = useState('difficult');
-  const [selectedTime, setSelectedTime]         = useState('rapid10');
-  const [heroReady, setHeroReady]               = useState(false);
+  const [selectedBot, setSelectedBot] = useState('difficult');
+  const [heroMode, setHeroMode] = useState('2d'); // '2d' | '3d'
 
-  const selectedDiffConfig = DIFFICULTIES.find(d => d.id === selectedDiff) || DIFFICULTIES[2];
-
-  useEffect(() => {
-    const t = setTimeout(() => setHeroReady(true), 200);
-    return () => clearTimeout(t);
-  }, []);
+  const activeBotConfig = BOTS.find((b) => b.id === selectedBot) || BOTS[2];
+  const activeTimeId = timeControl?.id || 'rapid10';
 
   const totalGames = stats.wins + stats.losses + stats.draws;
   const winRate = totalGames > 0 ? Math.round((stats.wins / totalGames) * 100) : 0;
 
-  return (
-    <div style={{ padding: '0 3rem 3rem', maxWidth: '1400px', margin: '0 auto', width: '100%' }}>
+  const handleSelectTimeAndPlay = (tcId) => {
+    sounds.playClick();
+    const found = TIME_CONTROLS.find((t) => t.id === tcId);
+    if (found && setTimeControl) setTimeControl(found);
+    startGameMode('ai', selectedBot);
+  };
 
-      {/* ── Welcome Banner (logged-in users) ──────────────────────────── */}
+  // Chess.com Sidebar / Home Menu Options
+  const chessComOptions = [
+    {
+      id: 'play-online',
+      title: 'Play Online',
+      subtitle: 'Challenge friends or match in a live room',
+      icon: '🌐',
+      accent: '#81b64c',
+      badge: 'LIVE',
+      onClick: () => {
+        sounds.playClick();
+        openOnlineModal();
+      },
+    },
+    {
+      id: 'play-bots',
+      title: 'Play Bots',
+      subtitle: `Challenge ${activeBotConfig.name} (${activeBotConfig.elo} ELO) & more`,
+      icon: '🤖',
+      accent: '#f59e0b',
+      badge: 'AI',
+      onClick: () => {
+        sounds.playClick();
+        startGameMode('ai', selectedBot);
+      },
+    },
+    {
+      id: 'puzzles',
+      title: 'Puzzles',
+      subtitle: 'Train tactics with 300+ rated chess puzzles',
+      icon: '🧩',
+      accent: '#e6912c',
+      badge: 'DAILY',
+      onClick: () => {
+        sounds.playClick();
+        navigateTab?.('puzzles');
+      },
+    },
+    {
+      id: 'coach',
+      title: 'Learn with Coach',
+      subtitle: 'Interactive drills, forks, pins & endgames',
+      icon: '🎓',
+      accent: '#3b82f6',
+      badge: 'COACH',
+      onClick: () => {
+        sounds.playClick();
+        navigateTab?.('coach');
+      },
+    },
+    {
+      id: 'pass-play',
+      title: 'Pass & Play',
+      subtitle: '2 players on the same board, offline ready',
+      icon: '👥',
+      accent: '#a855f7',
+      badge: '2P',
+      onClick: () => {
+        sounds.playClick();
+        startGameMode('pvp');
+      },
+    },
+    {
+      id: 'watch',
+      title: 'Watch',
+      subtitle: 'Spectate top AI engines battle in real time',
+      icon: '📺',
+      accent: '#06b6d4',
+      badge: 'WATCH',
+      onClick: () => {
+        sounds.playClick();
+        startGameMode('spectate');
+      },
+    },
+    {
+      id: 'tutorials',
+      title: 'Lessons & Academy',
+      subtitle: 'Step-by-step chess rules & opening principles',
+      icon: '📘',
+      accent: '#22c55e',
+      badge: 'LEARN',
+      onClick: () => {
+        sounds.playClick();
+        navigateTab?.('academy');
+      },
+    },
+    {
+      id: 'leaderboard',
+      title: 'Leaderboard',
+      subtitle: 'Global player ELO standings & match history',
+      icon: '🏆',
+      accent: '#eab308',
+      badge: 'RANKS',
+      onClick: () => {
+        sounds.playClick();
+        navigateTab?.('leaderboard');
+      },
+    },
+  ];
+
+  const quickTimeControls = [
+    { id: 'bullet1', label: '1 min', tag: 'Bullet', icon: '⚡', color: '#f59e0b' },
+    { id: 'blitz3',  label: '3 | 2', tag: 'Blitz',  icon: '🔥', color: '#ff5500' },
+    { id: 'blitz5',  label: '5 min', tag: 'Blitz',  icon: '🔥', color: '#ff5500' },
+    { id: 'rapid10', label: '10 min', tag: 'Rapid', icon: '⏱️', color: '#81b64c' },
+    { id: 'rapid15', label: '15 | 10', tag: 'Rapid', icon: '⏱️', color: '#81b64c' },
+    { id: 'classical', label: '30 min', tag: 'Classic', icon: '🏛️', color: '#38bdf8' },
+  ];
+
+  return (
+    <div style={{ padding: '0.5rem 2.5rem 3rem', maxWidth: '1320px', margin: '0 auto', width: '100%' }}>
+
+      {/* ── Welcome Bar (logged-in users) ─────────────────────────────── */}
       {user && (
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          padding: '10px 20px', marginBottom: '1.2rem',
-          background: 'rgba(255,0,127,0.07)',
-          border: '1px solid rgba(255,0,127,0.18)',
-          borderRadius: 'var(--radius-sm)',
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '10px 18px',
+            marginBottom: '1.2rem',
+            background: 'rgba(129, 182, 76, 0.1)',
+            border: '1px solid rgba(129, 182, 76, 0.28)',
+            borderRadius: '10px',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span style={{ fontSize: '1.1rem' }}>👋</span>
-            <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-              Welcome back, <strong style={{ color: '#fff' }}>{user.name.split(' ')[0]}</strong>!
+            <span style={{ fontSize: '1.1rem' }}>♟️</span>
+            <span style={{ fontSize: '0.92rem', color: 'var(--text-muted)' }}>
+              Welcome back, <strong style={{ color: '#fff' }}>{user.name.split(' ')[0]}</strong>! Ready for your next game?
             </span>
           </div>
-          <div style={{ display: 'flex', gap: '20px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            <span>⭐ ELO: <strong style={{ color: 'var(--accent-gold)' }}>{stats.elo}</strong></span>
-            <span>🏆 Wins: <strong style={{ color: '#22c55e' }}>{stats.wins}</strong></span>
+          <div style={{ display: 'flex', gap: '18px', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            <span>⭐ Rating: <strong style={{ color: '#ffd700' }}>{stats.elo}</strong></span>
+            <span>🏆 Wins: <strong style={{ color: '#81b64c' }}>{stats.wins}</strong></span>
             {stats.streak > 1 && <span>🔥 Streak: <strong style={{ color: '#f59e0b' }}>{stats.streak}</strong></span>}
             <span>🎯 Win Rate: <strong style={{ color: '#fff' }}>{winRate}%</strong></span>
           </div>
         </div>
       )}
 
-      {/* ── Hero Section (Unboxed Landing Layout) ────────────────────── */}
+      {/* ── Chess.com Classic Hero Banner ─────────────────────────────── */}
       <div
         style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(280px, 380px) 1fr',
+          gap: '2.5rem',
+          alignItems: 'center',
+          padding: '2.2rem 2.5rem',
+          borderRadius: '18px',
+          background: 'linear-gradient(135deg, rgba(38, 36, 33, 0.92) 0%, rgba(22, 20, 28, 0.95) 100%)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.5)',
+          marginBottom: '2rem',
           position: 'relative',
-          width: '100%',
-          minHeight: '520px',
-          borderRadius: '24px',
           overflow: 'hidden',
-          marginBottom: '2.5rem',
-          background: 'radial-gradient(ellipse at top right, rgba(255, 0, 127, 0.14) 0%, rgba(15, 8, 30, 0) 70%), linear-gradient(180deg, rgba(15, 8, 30, 0.4) 0%, rgba(10, 5, 20, 0.8) 100%)',
-          display: 'flex',
-          alignItems: 'center'
         }}
       >
-        <InteractiveHeroBoard theme={boardTheme} bgEnvironment={bgEnvironment} lowSpecMode={lowSpecMode} />
-
-        {/* Hero overlay */}
-        <div style={{
-          position: 'absolute', inset: 0, pointerEvents: 'none',
-          background: 'linear-gradient(90deg, rgba(10, 5, 20, 0.88) 0%, rgba(10, 5, 20, 0.45) 50%, transparent 100%)',
-          display: 'flex', flexDirection: 'column', justifyContent: 'center',
-          padding: '3rem 3.5rem',
-        }}>
-          <div style={{ maxWidth: '520px' }}>
-            <div style={{
-              display: 'inline-flex', alignItems: 'center', gap: '8px',
-              background: 'rgba(255,0,127,0.18)', border: '1px solid rgba(255,0,127,0.4)',
-              borderRadius: '999px', padding: '5px 16px', marginBottom: '1.2rem',
-              fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-dragonfruit-bright)',
-              letterSpacing: '1px', textTransform: 'uppercase',
-            }}>
-              <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent-dragonfruit)', boxShadow: '0 0 10px var(--accent-dragonfruit)', display: 'inline-block' }} />
-              Next-Gen 3D Chess Platform
+        {/* Left: Board Preview (Toggle 2D Chess.com or 3D) */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+          {heroMode === '2d' ? (
+            <MiniChessComPreview />
+          ) : (
+            <div style={{ width: '100%', maxWidth: '340px', height: '340px', borderRadius: '10px', overflow: 'hidden', border: '2px solid rgba(255,255,255,0.12)' }}>
+              <InteractiveHeroBoard theme={boardTheme} bgEnvironment={bgEnvironment} lowSpecMode={lowSpecMode} />
             </div>
+          )}
 
-            <h1 style={{
-              fontSize: 'clamp(2.2rem, 4.5vw, 3.6rem)', fontWeight: 900, lineHeight: 1.1,
-              marginBottom: '1rem',
-              background: 'linear-gradient(135deg, #ffffff 0%, #ff3399 60%, #9d4edd 100%)',
-              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-              backgroundClip: 'text',
-            }}>
-              Play Chess in<br />Stunning 3D
+          <div style={{ display: 'flex', gap: '6px', background: 'rgba(0,0,0,0.35)', padding: '4px', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <button
+              onClick={() => { sounds.playClick(); setHeroMode('2d'); }}
+              style={{
+                padding: '4px 12px',
+                borderRadius: '6px',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                background: heroMode === '2d' ? '#81b64c' : 'transparent',
+                color: heroMode === '2d' ? '#fff' : 'rgba(255,255,255,0.6)',
+              }}
+            >
+              2D Classic
+            </button>
+            <button
+              onClick={() => { sounds.playClick(); setHeroMode('3d'); }}
+              style={{
+                padding: '4px 12px',
+                borderRadius: '6px',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                background: heroMode === '3d' ? '#ff5500' : 'transparent',
+                color: heroMode === '3d' ? '#fff' : 'rgba(255,255,255,0.6)',
+              }}
+            >
+              3D Preview
+            </button>
+          </div>
+        </div>
+
+        {/* Right: Chess.com Signature Headline + Primary CTAs */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          <div>
+            <h1
+              style={{
+                fontSize: 'clamp(2rem, 3.6vw, 3rem)',
+                fontWeight: 900,
+                lineHeight: 1.12,
+                color: '#ffffff',
+                marginBottom: '0.7rem',
+                letterSpacing: '-0.02em',
+              }}
+            >
+              Play Chess Online
+              <br />
+              <span style={{ color: '#81b64c' }}>Classic 2D &amp; 3D Arena</span>
             </h1>
 
-            <p style={{ fontSize: '1.05rem', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '1.8rem' }}>
-              Challenge AI Bot, compete online with friends, or train your tactics with daily puzzles — all in a breathtaking 3D environment.
-            </p>
-
-            <div style={{ display: 'flex', gap: '14px', pointerEvents: 'auto', flexWrap: 'wrap' }}>
-              <button
-                className="btn btn-primary"
-                style={{ padding: '14px 32px', fontSize: '1rem', gap: '10px' }}
-                onClick={() => { sounds.playClick(); startGameMode('ai', selectedDiff); }}
-              >
-                <Play size={18} fill="white" /> Play vs Bot
-              </button>
-              <button
-                className="btn btn-secondary"
-                style={{ padding: '14px 26px', fontSize: '0.98rem' }}
-                onClick={() => { sounds.playClick(); startGameMode('spectate'); }}
-              >
-                <Tv2 size={16} /> Watch Live
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Touch / Click hint */}
-        <div style={{
-          position: 'absolute', bottom: '16px', right: '22px',
-          fontSize: '0.78rem', color: 'rgba(255,255,255,0.5)',
-          background: 'rgba(0,0,0,0.35)', padding: '5px 14px', borderRadius: '20px',
-          backdropFilter: 'blur(6px)', border: '1px solid rgba(255,255,255,0.1)',
-          pointerEvents: 'none',
-        }}>
-          ✨ Touch board to jump pieces!
-        </div>
-      </div>
-
-      {/* ── Live Stats Bar ────────────────────────────────────────────── */}
-      <div style={{
-        display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)',
-        gap: '1px', marginBottom: '2.5rem',
-        background: 'var(--border-glass)',
-        borderRadius: 'var(--radius-md)',
-        overflow: 'hidden', border: '1px solid var(--border-glass)',
-      }}>
-        {[
-          { label: 'Active Players', value: 1247, suffix: '+', icon: '🟢', color: '#22c55e' },
-          { label: 'Games Played Today', value: 48300, suffix: '+', icon: '♟️', color: 'var(--accent-dragonfruit-bright)' },
-          { label: 'Chess Puzzles', value: 300, suffix: '+', icon: '🧩', color: '#a855f7' },
-          { label: 'AI Difficulty Levels', value: 3, suffix: '', icon: '🤖', color: 'var(--accent-gold)' },
-        ].map((stat, i) => (
-          <div key={i} style={{
-            background: 'rgba(26,13,48,0.85)',
-            padding: '1.1rem 1.4rem',
-            display: 'flex', flexDirection: 'column', alignItems: 'center',
-            gap: '4px', textAlign: 'center',
-          }}>
-            <div style={{ fontSize: '1.5rem' }}>{stat.icon}</div>
-            <div style={{ fontSize: '1.6rem', fontWeight: 900, color: stat.color }}>
-              <AnimatedCounter target={stat.value} suffix={stat.suffix} />
-            </div>
-            <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)', fontWeight: 500, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              {stat.label}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* ── Game Modes ────────────────────────────────────────────────── */}
-      <h2 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: '1.2rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <Swords size={22} style={{ color: 'var(--accent-dragonfruit)' }} />
-        Choose Your Battle
-      </h2>
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))',
-        gap: '1.5rem', marginBottom: '3rem',
-      }}>
-
-        {/* ── Card 1: Play vs AI ──────────────────────────────────────── */}
-        <div className="glass-panel" style={{
-          padding: '1.8rem', display: 'flex', flexDirection: 'column', gap: '1.2rem',
-          border: `1px solid ${selectedDiffConfig.border}`,
-          boxShadow: `0 0 30px ${selectedDiffConfig.bg}`,
-          transition: 'all 0.3s ease',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '48px', height: '48px', borderRadius: '12px',
-              background: selectedDiffConfig.bg,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '1.5rem',
-            }}>
-              {selectedDiffConfig.emoji}
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '2px' }}>Play with Bot</h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Challenge AI Bot in Easy, Hard, or Difficult mode</p>
+            <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', fontSize: '0.92rem', color: 'rgba(255,255,255,0.75)', fontWeight: 600 }}>
+              <span>
+                <strong style={{ color: '#fff' }}><AnimatedCounter target={48300} suffix="+" /></strong> Games Today
+              </span>
+              <span>•</span>
+              <span>
+                <strong style={{ color: '#fff' }}><AnimatedCounter target={1247} suffix="+" /></strong> Playing Now
+              </span>
             </div>
           </div>
 
-          {/* Difficulty Selector */}
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px', fontWeight: 600 }}>
-              Select Difficulty
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {DIFFICULTIES.map((diff) => (
-                <button
-                  key={diff.id}
-                  onClick={() => { sounds.playClick(); setSelectedDiff(diff.id); }}
-                  style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    padding: '10px 14px', borderRadius: '10px', cursor: 'pointer',
-                    background: selectedDiff === diff.id ? diff.bg : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${selectedDiff === diff.id ? diff.border : 'rgba(255,255,255,0.07)'}`,
-                    color: selectedDiff === diff.id ? diff.color : 'var(--text-muted)',
-                    fontFamily: 'var(--font-main)', fontWeight: 600, fontSize: '0.9rem',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <span>{diff.emoji}</span>
-                    <span>
-                      <strong>{diff.label}</strong>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 400, marginLeft: '6px', opacity: 0.7 }}>{diff.subtitle}</span>
-                    </span>
-                  </span>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, opacity: 0.85 }}>{diff.elo}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Time Control */}
-          <div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: '8px', fontWeight: 600 }}>
-              Time Control
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
-              {TIME_OPTIONS.map((t) => (
-                <button
-                  key={t.id}
-                  onClick={() => { sounds.playClick(); setSelectedTime(t.id); }}
-                  title={t.name}
-                  style={{
-                    padding: '8px 4px', borderRadius: '8px', cursor: 'pointer',
-                    background: selectedTime === t.id ? 'rgba(255,0,127,0.18)' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${selectedTime === t.id ? 'var(--accent-dragonfruit)' : 'rgba(255,255,255,0.07)'}`,
-                    color: selectedTime === t.id ? 'var(--accent-dragonfruit-bright)' : 'var(--text-muted)',
-                    fontFamily: 'var(--font-main)', fontWeight: 700, fontSize: '0.82rem',
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  <span>{t.icon}</span>
-                  <span>{t.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <button
-            className="btn btn-primary"
-            style={{ width: '100%', padding: '13px', fontSize: '0.95rem', marginTop: 'auto' }}
-            onClick={() => { sounds.playClick(); startGameMode('ai', selectedDiff); }}
-          >
-            <Play size={16} fill="white" /> Play vs Bot ({selectedDiffConfig.label.toUpperCase()}) <ChevronRight size={16} />
-          </button>
-        </div>
-
-        {/* ── Card 2: Online Multiplayer ──────────────────────────────── */}
-        <div
-          className="glass-panel glass-panel-interactive"
-          style={{
-            padding: '1.8rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-            border: '1px solid rgba(6,182,212,0.35)',
-          }}
-        >
-          <div>
-            <div style={{
-              width: '48px', height: '48px', borderRadius: '12px',
-              background: 'rgba(6,182,212,0.15)', color: '#06b6d4',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem',
-            }}>
-              <Globe size={26} />
-            </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px' }}>Online Multiplayer</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              Create a private room or join a friend's match with a room code. Play real-time 3D chess from anywhere.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '1.5rem' }}>
-              {['🔒 Private room codes', '⚡ Real-time gameplay', '🌍 Play from anywhere'].map((feat, i) => (
-                <div key={i} style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>{feat}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <button
-            className="btn btn-primary"
-            style={{ width: '100%', padding: '13px', background: 'linear-gradient(135deg, #06b6d4, #0284c7)', boxShadow: '0 4px 18px rgba(6,182,212,0.4)' }}
-            onClick={() => { sounds.playClick(); openOnlineModal(); }}
-          >
-            <Globe size={16} /> Create / Join Room <ChevronRight size={16} />
-          </button>
-        </div>
-
-        {/* ── Card 3: Local 2-Player ──────────────────────────────────── */}
-        <div
-          className="glass-panel glass-panel-interactive"
-          style={{
-            padding: '1.8rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-            border: '1px solid rgba(157,78,221,0.35)',
-          }}
-        >
-          <div>
-            <div style={{
-              width: '48px', height: '48px', borderRadius: '12px',
-              background: 'rgba(157,78,221,0.18)', color: 'var(--accent-violet)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem',
-            }}>
-              <Users size={26} />
-            </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px' }}>Local 2-Player</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              Pass & Play on the same screen. Take turns with a friend or family member using automatic board perspective switching.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '1.5rem' }}>
-              {['🔄 Auto board-flip per turn', '📱 Same screen, two players', '🏠 No internet needed'].map((feat, i) => (
-                <div key={i} style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>{feat}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <button
-            className="btn btn-secondary"
-            style={{ width: '100%', padding: '13px', borderColor: 'var(--accent-violet)', color: 'var(--accent-violet)' }}
-            onClick={() => { sounds.playClick(); startGameMode('pvp'); }}
-          >
-            <Users size={16} /> Start Pass &amp; Play <ChevronRight size={16} />
-          </button>
-        </div>
-
-        {/* ── Card 4: Spectate AI vs AI ───────────────────────────────── */}
-        <div
-          className="glass-panel glass-panel-interactive"
-          style={{
-            padding: '1.8rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-            border: '1px solid rgba(245,158,11,0.3)',
-          }}
-        >
-          <div>
-            <div style={{
-              width: '48px', height: '48px', borderRadius: '12px',
-              background: 'rgba(245,158,11,0.15)', color: '#f59e0b',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '1rem',
-            }}>
-              <Tv2 size={26} />
-            </div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px' }}>Watch AI Battle</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', lineHeight: 1.6, marginBottom: '1.5rem' }}>
-              Sit back and watch two AI engines compete against each other. A great way to study openings and endgames.
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '1.5rem' }}>
-              {['🤖 AI vs AI spectate mode', '📚 Study openings & tactics', '⏯️ Watch in real-time'].map((feat, i) => (
-                <div key={i} style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span>{feat}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-          <button
-            className="btn btn-secondary"
-            style={{ width: '100%', padding: '13px', borderColor: '#f59e0b', color: '#f59e0b' }}
-            onClick={() => { sounds.playClick(); startGameMode('spectate'); }}
-          >
-            <Tv2 size={16} /> Watch Live Game <ChevronRight size={16} />
-          </button>
-        </div>
-
-      </div>
-
-      {/* ── Features Showcase ─────────────────────────────────────────── */}
-      <div style={{ marginBottom: '3rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.4rem' }}>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Star size={20} style={{ color: 'var(--accent-gold)' }} />
-            Platform Features
-          </h2>
-          <div style={{
-            fontSize: '0.75rem', color: 'var(--accent-dragonfruit)', fontWeight: 700,
-            background: 'rgba(255,0,127,0.1)', border: '1px solid rgba(255,0,127,0.25)',
-            borderRadius: '999px', padding: '3px 12px', textTransform: 'uppercase', letterSpacing: '0.5px',
-          }}>Free to Play</div>
-        </div>
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))',
-          gap: '1rem',
-        }}>
-          {FEATURES.map((feat, i) => (
-            <div
-              key={i}
-              className="glass-panel glass-panel-interactive"
-              style={{ padding: '1.4rem', display: 'flex', gap: '1rem', alignItems: 'flex-start' }}
+          {/* Primary Chess.com Buttons */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxWidth: '420px' }}>
+            <button
+              onClick={() => { sounds.playClick(); openOnlineModal(); }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '16px',
+                padding: '15px 22px',
+                borderRadius: '10px',
+                border: 'none',
+                borderBottom: '4px solid #5d8c33',
+                background: '#81b64c',
+                color: '#ffffff',
+                cursor: 'pointer',
+                textAlign: 'left',
+                transition: 'transform 0.12s ease, filter 0.12s ease',
+                boxShadow: '0 8px 24px rgba(129, 182, 76, 0.35)',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.filter = 'brightness(1.06)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.filter = 'none'; e.currentTarget.style.transform = 'none'; }}
             >
-              <div style={{
-                width: '44px', height: '44px', borderRadius: '12px', flexShrink: 0,
-                background: `${feat.color}18`,
-                border: `1px solid ${feat.color}33`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: feat.color,
-              }}>
-                {feat.icon}
+              <span style={{ fontSize: '2rem', lineHeight: 1 }}>♟️</span>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '1.25rem', fontWeight: 900, lineHeight: 1.2 }}>Play Online</div>
+                <div style={{ fontSize: '0.84rem', opacity: 0.9, fontWeight: 500 }}>
+                  Play with a friend or challenge players online
+                </div>
               </div>
-              <div>
-                <h4 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '4px' }}>{feat.title}</h4>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>{feat.desc}</p>
+              <ChevronRight size={22} />
+            </button>
+
+            <button
+              onClick={() => { sounds.playClick(); startGameMode('ai', selectedBot); }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '16px',
+                padding: '15px 22px',
+                borderRadius: '10px',
+                border: '1px solid rgba(255,255,255,0.12)',
+                borderBottom: '4px solid #22201e',
+                background: '#312e2b',
+                color: '#ffffff',
+                cursor: 'pointer',
+                textAlign: 'left',
+                transition: 'transform 0.12s ease, background 0.15s ease',
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#3c3834'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = '#312e2b'; e.currentTarget.style.transform = 'none'; }}
+            >
+              <span style={{ fontSize: '2rem', lineHeight: 1 }}>🤖</span>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '1.25rem', fontWeight: 900, lineHeight: 1.2 }}>Play Bots</div>
+                <div style={{ fontSize: '0.84rem', color: 'rgba(255,255,255,0.7)', fontWeight: 500 }}>
+                  Play vs customizable AI bots ({activeBotConfig.name} • {activeBotConfig.elo})
+                </div>
               </div>
-            </div>
+              <ChevronRight size={22} color="rgba(255,255,255,0.6)" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Chess.com Options Grid (Play, Puzzles, Coach, Watch, More) ─── */}
+      <div style={{ marginBottom: '2.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '10px' }}>
+          <h2 style={{ fontSize: '1.35rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '10px', color: '#fff' }}>
+            <span style={{ color: '#81b64c' }}>♟️</span> Explore Chess Options
+          </h2>
+          <span style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.55)', fontWeight: 600 }}>
+            Jump straight into any mode
+          </span>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+            gap: '14px',
+          }}
+        >
+          {chessComOptions.map((opt) => (
+            <button
+              key={opt.id}
+              onClick={opt.onClick}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '14px',
+                padding: '16px 18px',
+                borderRadius: '12px',
+                background: 'rgba(34, 32, 36, 0.85)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                color: '#fff',
+                cursor: 'pointer',
+                textAlign: 'left',
+                transition: 'all 0.18s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.background = 'rgba(48, 45, 50, 0.95)';
+                e.currentTarget.style.borderColor = opt.accent;
+                e.currentTarget.style.transform = 'translateY(-2px)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.background = 'rgba(34, 32, 36, 0.85)';
+                e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.08)';
+                e.currentTarget.style.transform = 'none';
+              }}
+            >
+              <div
+                style={{
+                  width: '46px',
+                  height: '46px',
+                  borderRadius: '10px',
+                  background: `${opt.accent}22`,
+                  border: `1px solid ${opt.accent}44`,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.5rem',
+                  flexShrink: 0,
+                }}
+              >
+                {opt.icon}
+              </div>
+
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
+                  <span style={{ fontSize: '1rem', fontWeight: 800, color: '#fff' }}>{opt.title}</span>
+                  <span
+                    style={{
+                      fontSize: '0.62rem',
+                      fontWeight: 800,
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      background: `${opt.accent}25`,
+                      color: opt.accent,
+                      letterSpacing: '0.5px',
+                    }}
+                  >
+                    {opt.badge}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.8rem', color: 'rgba(255,255,255,0.62)', lineHeight: 1.35 }}>
+                  {opt.subtitle}
+                </div>
+              </div>
+
+              <ChevronRight size={18} color="rgba(255,255,255,0.35)" />
+            </button>
           ))}
         </div>
       </div>
 
-      {/* ── CTA Strip ─────────────────────────────────────────────────── */}
-      <div style={{
-        borderRadius: 'var(--radius-lg)', overflow: 'hidden',
-        background: 'linear-gradient(135deg, rgba(255,0,127,0.15) 0%, rgba(157,78,221,0.15) 100%)',
-        border: '1px solid rgba(255,0,127,0.3)',
-        padding: '2rem 2.5rem',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem',
-        flexWrap: 'wrap',
-      }}>
-        <div>
-          <h3 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '4px' }}>
-            Ready to Play? <span style={{ color: 'var(--accent-dragonfruit)' }}>Challenge the Grandmaster AI</span>
-          </h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-            No sign-up required. Jump straight into a game and prove your skills!
-          </p>
+      {/* ── Chess.com Quick Time Control & Bot Setup Row ───────────────── */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gap: '18px',
+        }}
+      >
+        {/* Quick Time Controls (like Chess.com Play menu) */}
+        <div
+          style={{
+            background: 'rgba(34, 32, 36, 0.85)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: '14px',
+            padding: '1.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: '#fff' }}>
+              <Clock size={18} color="#81b64c" /> Quick Time Controls
+            </h3>
+            <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>Click to play immediately</span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
+            {quickTimeControls.map((tc) => {
+              const isSelected = activeTimeId === tc.id;
+              return (
+                <button
+                  key={tc.id}
+                  onClick={() => handleSelectTimeAndPlay(tc.id)}
+                  style={{
+                    padding: '12px 10px',
+                    borderRadius: '10px',
+                    background: isSelected ? 'rgba(129, 182, 76, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                    border: isSelected ? '1px solid #81b64c' : '1px solid rgba(255, 255, 255, 0.08)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '4px',
+                    transition: 'all 0.15s ease',
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = tc.color; e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = isSelected ? '#81b64c' : 'rgba(255,255,255,0.08)';
+                    e.currentTarget.style.background = isSelected ? 'rgba(129, 182, 76, 0.18)' : 'rgba(255,255,255,0.04)';
+                  }}
+                >
+                  <span style={{ fontSize: '1.15rem' }}>{tc.icon}</span>
+                  <span style={{ fontWeight: 800, fontSize: '0.95rem' }}>{tc.label}</span>
+                  <span style={{ fontSize: '0.72rem', color: tc.color, fontWeight: 700, textTransform: 'uppercase' }}>{tc.tag}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div style={{ display: 'flex', gap: '12px', flexShrink: 0 }}>
+
+        {/* Select Training Bot (like Chess.com Bots panel) */}
+        <div
+          style={{
+            background: 'rgba(34, 32, 36, 0.85)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            borderRadius: '14px',
+            padding: '1.5rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: '#fff' }}>
+              <Bot size={18} color="#f59e0b" /> Choose a Training Bot
+            </h3>
+            <span style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.5)' }}>3 AI Levels</span>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {BOTS.map((bot) => {
+              const isSelected = selectedBot === bot.id;
+              return (
+                <button
+                  key={bot.id}
+                  onClick={() => { sounds.playClick(); setSelectedBot(bot.id); }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '10px 14px',
+                    borderRadius: '10px',
+                    cursor: 'pointer',
+                    background: isSelected ? bot.bg : 'rgba(255, 255, 255, 0.03)',
+                    border: `1px solid ${isSelected ? bot.border : 'rgba(255, 255, 255, 0.08)'}`,
+                    color: '#fff',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', textAlign: 'left' }}>
+                    <span style={{ fontSize: '1.35rem' }}>{bot.emoji}</span>
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '0.95rem', color: isSelected ? bot.color : '#fff' }}>
+                        {bot.name} <span style={{ fontSize: '0.76rem', fontWeight: 600, opacity: 0.75 }}>({bot.label})</span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: 'rgba(255,255,255,0.55)' }}>{bot.subtitle}</div>
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.8rem',
+                      fontWeight: 800,
+                      padding: '3px 8px',
+                      borderRadius: '6px',
+                      background: 'rgba(0,0,0,0.35)',
+                      color: bot.color,
+                    }}
+                  >
+                    {bot.elo}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <button
-            className="btn btn-primary"
-            style={{ padding: '13px 28px', whiteSpace: 'nowrap' }}
-            onClick={() => { sounds.playClick(); startGameMode('ai', 'difficult'); }}
+            onClick={() => { sounds.playClick(); startGameMode('ai', selectedBot); }}
+            style={{
+              marginTop: 'auto',
+              padding: '12px',
+              borderRadius: '9px',
+              border: 'none',
+              borderBottom: '3px solid #5d8c33',
+              background: '#81b64c',
+              color: '#fff',
+              fontWeight: 800,
+              fontSize: '0.95rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+            }}
           >
-            <Flame size={16} /> Play Difficult Bot
-          </button>
-          <button
-            className="btn btn-secondary"
-            style={{ padding: '13px 24px', whiteSpace: 'nowrap' }}
-            onClick={() => { sounds.playClick(); startGameMode('ai', 'easy'); }}
-          >
-            🌱 Play Easy Bot
+            <Play size={16} fill="white" /> Challenge {activeBotConfig.name} ({activeBotConfig.elo})
           </button>
         </div>
       </div>
